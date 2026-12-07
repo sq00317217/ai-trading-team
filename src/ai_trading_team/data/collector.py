@@ -8,10 +8,7 @@ from ai_trading_team.indicators import compute_indicators
 from ai_trading_team.models import Bundle
 
 log = logging.getLogger("desk.collector")
-
-CHECKS = (
-    "價格", "日線", "MA20", "MA200", "RSI", "MACD", "ATR", "新聞", "期權", "宏觀",
-)
+CHECKS = ("價格", "日線", "MA20", "MA200", "RSI", "MACD", "ATR", "新聞", "期權", "宏觀")
 
 
 def assess(bundle: Bundle) -> Bundle:
@@ -41,8 +38,8 @@ def collect(ticker: str, mode: str = "live") -> Bundle:
     if mode not in ("live", ""):
         raise ValueError("此版本只支援即時行情，不提供模擬盤。")
     symbol = ticker.upper().strip()
+    log.info("抓取即時資料 %s", symbol)
     try:
-        log.info("抓取即時資料 %s", symbol)
         bundle = assess(yahoo_bundle(symbol))
         bundle.quotes = cross_check(symbol, bundle.price)
         return bundle

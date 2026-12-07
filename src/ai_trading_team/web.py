@@ -34,15 +34,13 @@ def analyze(ticker: str | None, mode: str | None = None) -> tuple[int, dict[str,
     try:
         report = run(symbol, "live")
     except Exception:
-        log.exception("分析失敗 %s", symbol)
+        log.exception("即時分析失敗 %s", symbol)
         return 500, {"error": "即時資料抓取或分析失敗，請稍後再試。"}
     return 200, asdict(report)
 
 
 def analyze_url(raw_path: str) -> tuple[int, dict[str, Any]]:
     query = parse_qs(urlsplit(raw_path).query)
-    values = query.get("ticker")
-    modes = query.get("mode")
-    ticker = values[0] if values else None
-    mode = modes[0] if modes else None
+    ticker = query.get("ticker", [None])[0]
+    mode = query.get("mode", [None])[0]
     return analyze(ticker, mode)
