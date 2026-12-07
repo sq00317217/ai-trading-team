@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from ai_trading_team.classify import px, signed
+from ai_trading_team.data.public_sources import gap_warnings
 from ai_trading_team.models import Bundle, ButcherView, DebateView, Gate, Plan, Report, ZhugeView
+
+SOURCE_LABEL = {"live": "即時行情", "mock": "模擬盤"}
 
 
 def _entry(action: str, plan: Plan) -> str:
@@ -56,6 +59,19 @@ def _risks(bundle: Bundle, plan: Plan, action: str) -> list[str]:
     return risks
 
 
+def _quotes_md(report: Report) -> list[str]:
+    if not report.quotes:
+        return []
+    lines = ["## 多源報價核對", ""]
+    for quote in report.quotes:
+        if quote.status == "ok" and quote.price is not None:
+            gap = f"（差 {quote.gap_pct:+.2f}%）" if quote.gap_pct is not None else ""
+            lines.append(f"- {quote.name}：{quote.price:.2f}{gap}。{quote.detail}")
+        else:
+            lines.append(f"- {quote.name}：不可用。{quote.detail}")
+    return [*lines, ""]
+
+
 def _md(report: Report, bundle: Bundle, zhuge: ZhugeView, butcher: ButcherView) -> str:
     bull = "\n".join(f"- {item}" for item in report.bull) or "- 無"
     bear = "\n".join(f"- {item}" for item in report.bear) or "- 無"
@@ -71,7 +87,7 @@ def _md(report: Report, bundle: Bundle, zhuge: ZhugeView, butcher: ButcherView) 
             f"- 當前價格：{px(report.price)}",
             f"- 名稱：{report.name}",
             f"- 板塊：{report.sector}",
-            f"- 資料：{report.source}。{report.source_note}",
+            f"- 資料：{SOURCE_LABEL.get(report.source, report.source)}。{report.source_note}",
             f"- 宏觀分數：{signed(report.macro_score)}（{report.regime}）",
             f"- 資金分數：{signed(report.flow_score)}（{report.phase}）",
             f"- 消息可信度：{report.credibility}",
@@ -125,6 +141,7 @@ def _md(report: Report, bundle: Bundle, zhuge: ZhugeView, butcher: ButcherView) 
             "",
             gates,
             "",
+            *_quotes_md(report),
             "## 風險提示",
             "",
             risks,
@@ -148,8 +165,9 @@ def build_report(
     logs: list[str],
 ) -> Report:
     action = final.action
-    risks = _risks(bundle, raw, action)
+    risks = _risks(bundle, raw, action) + gap_warnings(bundle.quotes)
     ind = bundle.indicators
+    buying = action == "買入"
     price = bundle.price
     report = Report(
         ticker=bundle.ticker,
@@ -187,6 +205,14 @@ def build_report(
         butcher_text=butcher.narrative,
         lone_text=raw.tech_summary,
         judge_text=debate.narrative,
+        quotes=bundle.quotes,
+        levels={
+            "entry_low": final.entry_low if buying else None,
+            "entry_high": final.entry_high if buying else None,
+            "stop": final.stop if buying else None,
+            "target1": final.target1 if buying else None,
+            "target2": final.target2 if buying else None,
+        },
         indicators={
             "ma20": ind.ma20,
             "ma50": ind.ma50,

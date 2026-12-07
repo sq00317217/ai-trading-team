@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0d1117" />
+    <meta name="description" content="美股投研決策輔助：三席分析、紅藍辯論與風控閘門，輸出報告。只出報告，不下單。" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="投研會" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>投研會 · 美股決策台</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="desk">
+      <header class="desk-header">
+        <p class="brand">AI 投研團隊</p>
+        <h1>投研會</h1>
+        <p class="lede">輸入美股代碼，三席分析、紅藍辯論與風控閘門，輸出一份報告。</p>
+      </header>
+
+      <form id="desk-form" class="search" role="search">
+        <div class="field">
+          <label class="field-label" for="ticker">美股代碼</label>
+          <input
+            id="ticker"
+            name="ticker"
+            type="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="10"
+            placeholder="例如 NVDA"
+            pattern="[A-Za-z]{1,5}([.\-][A-Za-z]{1,2})?"
+            title="1 到 5 個英文字母，可含 . 或 -，例如 BRK.B"
+            required
+          />
+        </div>
+
+        <fieldset class="segmented">
+          <legend>資料來源</legend>
+          <label class="segment">
+            <input type="radio" name="mode" value="live" checked />
+            <span>即時行情（需網路）</span>
+          </label>
+          <label class="segment">
+            <input type="radio" name="mode" value="mock" />
+            <span>模擬盤（離線可用）</span>
+          </label>
+        </fieldset>
+
+        <button id="submit" class="primary" type="submit">召開投研會</button>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <section id="result" class="result" tabindex="-1" hidden></section>
+
+      <p class="note">研究輔助輸出。沒有連接券商，不會下單。模擬盤在本機運行，可離線使用；即時行情需要網路。</p>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
