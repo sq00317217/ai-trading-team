@@ -1,3 +1,5 @@
+import { analyzeOffline } from "./offline-engine.js";
+
 const form = document.getElementById("desk-form");
 const tickerInput = document.getElementById("ticker");
 const submitButton = document.getElementById("submit");
@@ -200,6 +202,12 @@ async function fetchReport(ticker, mode) {
   }
 }
 
+async function fetchOfflineReport(ticker) {
+  const { status, body } = await analyzeOffline(ticker, setStatus);
+  if (status !== 200) throw new Error(body.error ?? "分析失敗，請稍後再試。");
+  return body;
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const ticker = tickerInput.value.trim().toUpperCase();
@@ -208,7 +216,7 @@ form.addEventListener("submit", async (event) => {
   setBusy(true);
   setStatus("會議進行中：抓資料、三席發言、紅藍辯論、風控。");
   try {
-    const report = await fetchReport(ticker, mode);
+    const report = mode === "mock" ? await fetchOfflineReport(ticker) : await fetchReport(ticker, mode);
     renderReport(report);
     setStatus(`${report.ticker} 報告已完成。`);
   } catch (error) {
@@ -220,3 +228,7 @@ form.addEventListener("submit", async (event) => {
     setBusy(false);
   }
 });
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js");
+}

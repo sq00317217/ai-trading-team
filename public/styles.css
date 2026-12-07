@@ -193,6 +193,7 @@ input[type="text"]::placeholder {
   margin: 0;
   color: var(--muted);
   font-size: 15px;
+  overflow-wrap: anywhere;
 }
 
 .status[data-tone="error"] {

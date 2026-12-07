@@ -1,0 +1,23 @@
+{
+  "files": [
+    "ai_trading_team/__init__.py",
+    "ai_trading_team/agents/__init__.py",
+    "ai_trading_team/agents/butcher.py",
+    "ai_trading_team/agents/debate.py",
+    "ai_trading_team/agents/lonewolf.py",
+    "ai_trading_team/agents/risk_guard.py",
+    "ai_trading_team/agents/zhuge.py",
+    "ai_trading_team/browser.py",
+    "ai_trading_team/classify.py",
+    "ai_trading_team/data/__init__.py",
+    "ai_trading_team/data/collector.py",
+    "ai_trading_team/data/mock.py",
+    "ai_trading_team/data/yahoo.py",
+    "ai_trading_team/indicators.py",
+    "ai_trading_team/models.py",
+    "ai_trading_team/pipeline.py",
+    "ai_trading_team/report.py",
+    "ai_trading_team/sentiment.py",
+    "ai_trading_team/web.py"
+  ]
+}

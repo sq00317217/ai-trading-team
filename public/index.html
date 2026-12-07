@@ -44,11 +44,11 @@
           <legend>資料來源</legend>
           <label class="segment">
             <input type="radio" name="mode" value="live" checked />
-            <span>即時行情</span>
+            <span>即時行情（需網路）</span>
           </label>
           <label class="segment">
             <input type="radio" name="mode" value="mock" />
-            <span>模擬盤</span>
+            <span>模擬盤（離線可用）</span>
           </label>
         </fieldset>
 
@@ -59,8 +59,8 @@
 
       <section id="result" class="result" tabindex="-1" hidden></section>
 
-      <p class="note">研究輔助輸出。沒有連接券商，不會下單。即時行情失敗時自動改用模擬盤，並在報告中標明。</p>
+      <p class="note">研究輔助輸出。沒有連接券商，不會下單。模擬盤在本機運行，可離線使用；即時行情需要網路。</p>
     </main>
-    <script src="/app.js" defer></script>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>

@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
 
 from ai_trading_team.agents.butcher import analyze as butcher_analyze
 from ai_trading_team.agents.debate import analyze as debate_analyze
@@ -15,6 +14,8 @@ from ai_trading_team.models import Report
 from ai_trading_team.report import build_report
 
 log = logging.getLogger("desk")
+# 香港沒有夏令時，固定 UTC+8 結果相同，且不需要系統時區資料庫（瀏覽器內的 Pyodide 沒有）。
+HKT = timezone(timedelta(hours=8), "HKT")
 
 
 def _capture(logs: list[str]) -> logging.Handler:
@@ -51,7 +52,7 @@ def run(ticker: str, mode: str = "live") -> Report:
         log.info("仲裁 置信 %s%%", debate.confidence)
         final, gates = apply_risk_guard(raw, debate, bundle)
         log.info("風控 最終 %s 倉位 %.1f%%", final.action, final.position_pct)
-        analyzed_at = datetime.now(ZoneInfo("Asia/Hong_Kong")).strftime("%Y-%m-%d %H:%M HKT")
+        analyzed_at = datetime.now(HKT).strftime("%Y-%m-%d %H:%M HKT")
         return build_report(
             analyzed_at=analyzed_at,
             bundle=bundle,

@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import random
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
 
 from ai_trading_team.classify import fallback_name, sector_of
 from ai_trading_team.indicators import compute_indicators
 from ai_trading_team.models import Bar, Bundle, MacroSnap, NewsItem, OptionsSnap, UnusualOption
 from ai_trading_team.sentiment import credibility_of, score_headline
 
-HK = ZoneInfo("Asia/Hong_Kong")
+HK = timezone(timedelta(hours=8))
 
 PROFILES = {
     "NVDA": dict(start=92, end=148, noise=0.008, vol=48_000_000, vol_bias=1.22, seed=7),

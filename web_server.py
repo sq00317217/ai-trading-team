@@ -20,6 +20,16 @@ from dotenv import load_dotenv  # noqa: E402
 from ai_trading_team.web import ANALYZE_PATH, analyze_url  # noqa: E402
 
 
+SimpleHTTPRequestHandler.extensions_map.update(
+    {
+        ".wasm": "application/wasm",
+        ".mjs": "text/javascript",
+        ".webmanifest": "application/manifest+json",
+        ".zip": "application/zip",
+    }
+)
+
+
 class DeskHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         if urlsplit(self.path).path != ANALYZE_PATH:
