@@ -117,7 +117,7 @@ function renderReport(report) {
     h(
       "article",
       { class: "verdict", "data-tone": tone, "aria-labelledby": "verdict-title" },
-      h("p", { class: "eyebrow" }, `${report.ticker} · ${report.name}`),
+      h("p", { class: "eyebrow" }, report.name && report.name !== report.ticker ? `${report.ticker} · ${report.name}` : report.ticker),
       h("h2", { id: "verdict-title", class: "action" }, report.action),
       h("p", { class: "meta" }, `${report.sector} · ${report.analyzed_at} · ${sourceLabel}`),
       report.source_note ? h("p", { class: "source-note" }, report.source_note) : null,
@@ -203,10 +203,15 @@ async function fetchReport(ticker, mode) {
 }
 
 async function fetchOfflineReport(ticker) {
-  const { status, body } = await analyzeOffline(ticker, setStatus);
+  const { status, body } = await analyzeOffline(ticker, setStatus).catch(() => {
+    throw new Error("離線引擎載入失敗。首次使用需要網路下載引擎，請連線後重試。");
+  });
   if (status !== 200) throw new Error(body.error ?? "分析失敗，請稍後再試。");
   return body;
 }
+
+tickerInput.addEventListener("invalid", () => tickerInput.setCustomValidity(tickerInput.title));
+tickerInput.addEventListener("input", () => tickerInput.setCustomValidity(""));
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

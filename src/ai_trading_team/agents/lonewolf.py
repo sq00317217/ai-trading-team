@@ -93,6 +93,8 @@ def analyze(bundle: Bundle, zhuge: ZhugeView, butcher: ButcherView) -> Plan:
         entry_low = price * 0.985
         entry_high = price * 1.005
         entry_note = "現價附近即可試倉。"
+    if action != "買入" and not extended:
+        entry_note = "未達買入條件，不給進場價。"
     ref = price if entry_low <= price <= entry_high else (entry_low + entry_high) / 2
     raw_dist = (1.5 * ind.atr / ref) if ind.atr else 0.05
     stop_pct = raw_dist

@@ -3,6 +3,8 @@ from __future__ import annotations
 from ai_trading_team.classify import px, signed
 from ai_trading_team.models import Bundle, ButcherView, DebateView, Gate, Plan, Report, ZhugeView
 
+SOURCE_LABEL = {"live": "即時行情", "mock": "模擬盤"}
+
 
 def _entry(action: str, plan: Plan) -> str:
     if action == "減倉":
@@ -71,7 +73,7 @@ def _md(report: Report, bundle: Bundle, zhuge: ZhugeView, butcher: ButcherView) 
             f"- 當前價格：{px(report.price)}",
             f"- 名稱：{report.name}",
             f"- 板塊：{report.sector}",
-            f"- 資料：{report.source}。{report.source_note}",
+            f"- 資料：{SOURCE_LABEL.get(report.source, report.source)}。{report.source_note}",
             f"- 宏觀分數：{signed(report.macro_score)}（{report.regime}）",
             f"- 資金分數：{signed(report.flow_score)}（{report.phase}）",
             f"- 消息可信度：{report.credibility}",

@@ -1,4 +1,4 @@
-const CACHE_NAME = "investment-desk-v3";
+const CACHE_NAME = "investment-desk-v4";
 const SHELL_FILES = [
   "/",
   "/index.html",
