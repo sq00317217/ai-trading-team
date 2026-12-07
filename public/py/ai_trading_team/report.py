@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from ai_trading_team.classify import px, signed
+from ai_trading_team.data.public_sources import gap_warnings
 from ai_trading_team.models import Bundle, ButcherView, DebateView, Gate, Plan, Report, ZhugeView
 
 SOURCE_LABEL = {"live": "即時行情", "mock": "模擬盤"}
@@ -56,6 +57,19 @@ def _risks(bundle: Bundle, plan: Plan, action: str) -> list[str]:
     if not risks:
         risks.append("主要風險是計畫失效：收盤跌破止損就離場，不攤平。")
     return risks
+
+
+def _quotes_md(report: Report) -> list[str]:
+    if not report.quotes:
+        return []
+    lines = ["## 多源報價核對", ""]
+    for quote in report.quotes:
+        if quote.status == "ok" and quote.price is not None:
+            gap = f"（差 {quote.gap_pct:+.2f}%）" if quote.gap_pct is not None else ""
+            lines.append(f"- {quote.name}：{quote.price:.2f}{gap}。{quote.detail}")
+        else:
+            lines.append(f"- {quote.name}：不可用。{quote.detail}")
+    return [*lines, ""]
 
 
 def _md(report: Report, bundle: Bundle, zhuge: ZhugeView, butcher: ButcherView) -> str:
@@ -127,6 +141,7 @@ def _md(report: Report, bundle: Bundle, zhuge: ZhugeView, butcher: ButcherView) 
             "",
             gates,
             "",
+            *_quotes_md(report),
             "## 風險提示",
             "",
             risks,
@@ -150,8 +165,9 @@ def build_report(
     logs: list[str],
 ) -> Report:
     action = final.action
-    risks = _risks(bundle, raw, action)
+    risks = _risks(bundle, raw, action) + gap_warnings(bundle.quotes)
     ind = bundle.indicators
+    buying = action == "買入"
     price = bundle.price
     report = Report(
         ticker=bundle.ticker,
@@ -189,6 +205,14 @@ def build_report(
         butcher_text=butcher.narrative,
         lone_text=raw.tech_summary,
         judge_text=debate.narrative,
+        quotes=bundle.quotes,
+        levels={
+            "entry_low": final.entry_low if buying else None,
+            "entry_high": final.entry_high if buying else None,
+            "stop": final.stop if buying else None,
+            "target1": final.target1 if buying else None,
+            "target2": final.target2 if buying else None,
+        },
         indicators={
             "ma20": ind.ma20,
             "ma50": ind.ma50,

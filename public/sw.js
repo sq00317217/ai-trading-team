@@ -1,8 +1,10 @@
-const CACHE_NAME = "investment-desk-v4";
+const CACHE_NAME = "investment-desk-v5";
 const SHELL_FILES = [
   "/",
   "/index.html",
   "/app.js",
+  "/dom.js",
+  "/templates.js",
   "/offline-engine.js",
   "/styles.css",
   "/manifest.webmanifest",

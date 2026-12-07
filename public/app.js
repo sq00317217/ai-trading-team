@@ -1,4 +1,6 @@
+import { formatPct, formatPrice, h } from "./dom.js";
 import { analyzeOffline } from "./offline-engine.js";
+import { questionTemplates } from "./templates.js";
 
 const form = document.getElementById("desk-form");
 const tickerInput = document.getElementById("ticker");
@@ -10,27 +12,8 @@ const REQUEST_TIMEOUT_MS = 90_000;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MODE_LABEL = { live: "即時行情", mock: "模擬盤" };
 
-function h(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (value == null || value === false) continue;
-    if (typeof value === "function") node.addEventListener(key.replace(/^on/, ""), value);
-    else node.setAttribute(key, value === true ? "" : String(value));
-  }
-  const nodes = children
-    .flat()
-    .filter((child) => child != null && child !== false)
-    .map((child) => (child instanceof Node ? child : document.createTextNode(String(child))));
-  node.append(...nodes);
-  return node;
-}
-
 function signed(value) {
   return value > 0 ? `+${value}` : String(value);
-}
-
-function formatPrice(price) {
-  return price == null ? "—" : price.toFixed(2);
 }
 
 function toneFor(action) {
@@ -95,6 +78,44 @@ function sparkFigure(points) {
   return h("figure", { class: "panel spark" }, chart, h("figcaption", {}, `近 ${points.length} 日收盤`));
 }
 
+function quoteItem(quote) {
+  const ok = quote.status === "ok" && quote.price != null;
+  return h(
+    "li",
+    { class: "quote", "data-status": ok ? "ok" : "off" },
+    h(
+      "div",
+      { class: "quote-head" },
+      h("strong", {}, quote.name),
+      h("span", { class: "quote-price" }, ok ? formatPrice(quote.price) : "不可用"),
+    ),
+    ok && quote.gap_pct != null ? h("p", { class: "quote-gap" }, `與主來源差 ${formatPct(quote.gap_pct)}`) : null,
+    quote.detail ? h("p", { class: "hint" }, quote.detail) : null,
+    quote.url
+      ? h("a", { href: quote.url, target: "_blank", rel: "noopener noreferrer", class: "quote-link" }, `開啟 ${quote.name}`)
+      : null,
+  );
+}
+
+function quotesPanel(report) {
+  if (report.source !== "live") {
+    return h(
+      "section",
+      { class: "panel", "aria-labelledby": "quotes-title" },
+      h("h3", { id: "quotes-title" }, "多源報價核對"),
+      h("p", { class: "hint" }, "模擬盤不連外部來源。切換到即時行情，會同時核對 TradingView、Google Finance、Stooq。"),
+    );
+  }
+  if (!report.quotes?.length) return null;
+  return h(
+    "section",
+    { class: "panel", "aria-labelledby": "quotes-title" },
+    h("h3", { id: "quotes-title" }, "多源報價核對"),
+    h("p", { class: "hint" }, `主來源 Yahoo：${formatPrice(report.price)}。其他來源只用來核對，不參與評分。`),
+    h("ul", { class: "quotes" }, report.quotes.map(quoteItem)),
+  );
+}
+
 function detailsPanel(title, ...children) {
   return h("details", { class: "panel" }, h("summary", {}, title), ...children);
 }
@@ -143,6 +164,8 @@ function renderReport(report) {
       metric("資金", `${signed(report.flow_score)}（${report.phase}）`),
     ),
     sparkFigure(report.spark),
+    questionTemplates(report),
+    quotesPanel(report),
     h(
       "section",
       { class: "panel", "aria-labelledby": "gates-title" },

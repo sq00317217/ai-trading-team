@@ -65,6 +65,16 @@ class MacroSnap:
 
 
 @dataclass
+class SourceQuote:
+    name: str
+    status: str
+    price: float | None = None
+    gap_pct: float | None = None
+    detail: str = ""
+    url: str = ""
+
+
+@dataclass
 class Bundle:
     ticker: str
     name: str
@@ -80,6 +90,7 @@ class Bundle:
     missing: list[str]
     source: str
     source_note: str
+    quotes: list[SourceQuote] = field(default_factory=list)
 
 
 @dataclass
@@ -170,3 +181,5 @@ class Report:
     lone_text: str
     judge_text: str
     indicators: dict[str, float | None]
+    quotes: list[SourceQuote] = field(default_factory=list)
+    levels: dict[str, float | None] = field(default_factory=dict)

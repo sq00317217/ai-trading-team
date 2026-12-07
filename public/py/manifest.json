@@ -12,6 +12,7 @@
     "ai_trading_team/data/__init__.py",
     "ai_trading_team/data/collector.py",
     "ai_trading_team/data/mock.py",
+    "ai_trading_team/data/public_sources.py",
     "ai_trading_team/data/yahoo.py",
     "ai_trading_team/indicators.py",
     "ai_trading_team/models.py",

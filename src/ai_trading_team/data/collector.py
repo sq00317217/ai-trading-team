@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from ai_trading_team.data.mock import mock_bundle
+from ai_trading_team.data.public_sources import cross_check
 from ai_trading_team.data.yahoo import YahooError, yahoo_bundle
 from ai_trading_team.indicators import compute_indicators
 from ai_trading_team.models import Bundle
@@ -53,7 +54,16 @@ def collect(ticker: str, mode: str) -> Bundle:
         return assess(mock_bundle(symbol))
     try:
         log.info("抓取即時資料 %s", symbol)
-        return assess(yahoo_bundle(symbol))
+        bundle = assess(yahoo_bundle(symbol))
+        bundle.quotes = cross_check(symbol, bundle.price)
+        log.info(
+            "多源核對 %s",
+            "、".join(
+                f"{q.name} {q.price:.2f}" if q.price is not None else f"{q.name} 不可用"
+                for q in bundle.quotes
+            ),
+        )
+        return bundle
     except (YahooError, OSError, TimeoutError, ValueError) as exc:
         log.warning("即時資料失敗，改模擬：%s", exc)
         bundle = mock_bundle(symbol)
