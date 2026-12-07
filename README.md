@@ -9,6 +9,9 @@
 ```text
 ai-trading-team/
   main.py                          CLI
+  web_server.py                    本機網頁預覽（public/ + /api/analyze）
+  api/analyze.py                   Vercel Python 函式，與 web_server 共用邏輯
+  public/                          手機優先的網頁決策台（HTML / JS / CSS / PWA）
   requirements.txt
   .env.example
   src/ai_trading_team/
@@ -18,6 +21,7 @@ ai-trading-team/
     sentiment.py                   新聞語調與來源等級
     pipeline.py                    組裝整條流程
     report.py                      Markdown
+    web.py                         網頁用的輸入檢查與 JSON 回應
     data/collector.py              mock / live 入口，計算完整度
     data/mock.py                   無金鑰盤況
     data/yahoo.py                  Yahoo，以及可選的 Polygon / Finnhub / FRED
@@ -27,9 +31,10 @@ ai-trading-team/
     agents/debate.py               紅軍、藍軍、仲裁
     agents/risk_guard.py           風控閘門
   tests/test_risk_guard.py
+  tests/test_web.py
 ```
 
-網頁決策台用的是同一套規則，程式在應用的 `src/lib/trading/`。
+網頁決策台（`public/` + `api/analyze.py`）直接呼叫同一條 `pipeline.run`，沒有另一份 TypeScript 版本，規則只有一份。
 
 ## 2. 每個檔案做什麼
 
@@ -48,6 +53,10 @@ ai-trading-team/
 | `agents/risk_guard.py` | 8% 倉位、3–10% 止損、60% 置信、VIX、殖利率、缺資料 |
 | `report.py` | 規定的十五個欄位 |
 | `pipeline.py` | logging 與呼叫順序 |
+| `web.py` | 網頁用的輸入檢查，呼叫 pipeline 並序列化（分析加鎖，避免會議紀錄串線） |
+| `web_server.py` | 本機預覽：`python3 web_server.py --host 0.0.0.0 --port 3000` |
+| `api/analyze.py` | `GET /api/analyze?ticker=NVDA&mode=live`，回傳報告 JSON |
+| `public/` | 單頁決策台，無建置步驟，可加入 iPhone 主畫面 |
 
 ## 3. 安裝
 
@@ -63,7 +72,8 @@ cp .env.example .env
 ## 4. 測試
 
 ```bash
-python3 -m unittest tests.test_risk_guard -v
+python3 -m unittest tests.test_risk_guard tests.test_web -v
+python3 web_server.py --port 3000
 python3 main.py --ticker NVDA --mode mock
 python3 main.py --ticker TSLA --mode mock
 python3 main.py --ticker AAPL --output reports/AAPL.md

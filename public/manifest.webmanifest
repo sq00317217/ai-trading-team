@@ -1,0 +1,19 @@
+{
+  "name": "投研會",
+  "short_name": "投研會",
+  "description": "美股投研決策輔助，只出報告，不下單。",
+  "lang": "zh-Hant",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
