@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0d1117" />
-    <meta name="description" content="AI 投研團隊：依角色分析近期新聞與市場數據。只出報告，不下單。" />
+    <meta name="description" content="輸入美股代碼，查看近期新聞與投研團隊各角色的趨勢判斷。只出報告，不下單。" />
     <title>投研會 · 美股角色分析</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon.png" />
@@ -15,9 +15,8 @@
       <header class="desk-header">
         <p class="brand">AI 投研團隊</p>
         <h1>投研會</h1>
-        <p class="lede">輸入美股代碼，查看近期新聞與各角色的判斷理由。</p>
+        <p class="lede">輸入美股代碼，查看近期新聞，以及不同角色如何判斷趨勢與風險。</p>
       </header>
-
       <form id="desk-form" class="search" role="search">
         <div class="field">
           <label class="field-label" for="ticker">美股代碼</label>
@@ -28,10 +27,9 @@
         </div>
         <button id="submit" class="primary" type="submit">召開投研會</button>
       </form>
-
       <p id="status" class="status" role="status" aria-live="polite"></p>
       <section id="result" class="result" tabindex="-1" hidden></section>
-      <p class="note">研究輔助輸出。沒有連接券商，不會下單。</p>
+      <p class="note">研究輔助輸出，不構成投資建議。沒有連接券商，不會下單。即時資料需要網路。</p>
     </main>
     <script type="module" src="/app.js"></script>
   </body>

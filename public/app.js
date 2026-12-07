@@ -1,262 +1,87 @@
-import { formatPct, formatPrice, h } from "./dom.js";
-import { analyzeOffline } from "./offline-engine.js";
-import { questionTemplates } from "./templates.js";
+import { formatPrice, h } from "./dom.js";
+import { roleQuestions } from "./templates.js";
 
 const form = document.getElementById("desk-form");
 const tickerInput = document.getElementById("ticker");
 const submitButton = document.getElementById("submit");
 const statusLine = document.getElementById("status");
 const result = document.getElementById("result");
-
 const REQUEST_TIMEOUT_MS = 90_000;
-const SVG_NS = "http://www.w3.org/2000/svg";
-const MODE_LABEL = { live: "即時行情", mock: "模擬盤" };
-
-function signed(value) {
-  return value > 0 ? `+${value}` : String(value);
-}
-
-function toneFor(action) {
-  if (action === "買入") return "buy";
-  if (action === "觀望") return "neutral";
-  return "warn";
-}
 
 function setStatus(message, tone = "") {
   statusLine.textContent = message;
   statusLine.dataset.tone = tone;
 }
-
 function setBusy(busy) {
   submitButton.disabled = busy;
   submitButton.textContent = busy ? "會議進行中…" : "召開投研會";
   form.setAttribute("aria-busy", String(busy));
 }
-
-function metric(label, value) {
-  return h("div", { class: "metric" }, h("dt", {}, label), h("dd", {}, value));
+function panel(title, ...children) {
+  return h("section", { class: "panel" }, h("h3", {}, title), ...children);
 }
-
-function gateItem(gate) {
-  return h(
-    "li",
-    { class: "gate", "data-status": gate.status },
-    h("span", { class: "gate-status" }, gate.status),
-    h("div", { class: "gate-body" }, h("strong", {}, gate.rule), h("p", {}, gate.detail)),
+function list(items) {
+  return h("ul", { class: "plain-list" }, ...(items?.length ? items : ["目前沒有資料"]).map((text) => h("li", {}, text)));
+}
+function renderNews(items) {
+  if (!items?.length) return panel("近期新聞與消息", h("p", { class: "hint" }, "目前沒有抓取到近期新聞；新聞缺失不代表利多或利空。"));
+  return panel("近期新聞與消息", h("p", { class: "hint" }, "新聞標題與來源供角色分析參考；請開啟原始來源核實內容與時效。"),
+    h("ul", { class: "news-list" }, ...items.map((item) => h("li", { class: "news-item" },
+      h("strong", {}, item.title),
+      h("p", { class: "hint" }, `${item.source || "未知來源"} · 來源可信度：${item.credibility || "未評估"}`),
+      item.url ? h("a", { href: item.url, target: "_blank", rel: "noopener noreferrer" }, "查看來源") : null,
+    ))),
   );
 }
-
-function plainList(items) {
-  const values = items?.length ? items : ["無"];
-  return h("ul", { class: "plain-list" }, ...values.map((item) => h("li", {}, item)));
-}
-
-function sparkline(points) {
-  if (!points || points.length < 2) return null;
-  const min = Math.min(...points);
-  const span = Math.max(...points) - min || 1;
-  const step = 100 / (points.length - 1);
-  const coordinates = points
-    .map((price, index) => `${(index * step).toFixed(2)},${(100 - ((price - min) / span) * 100).toFixed(2)}`)
-    .join(" ");
-
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 100 100");
-  svg.setAttribute("preserveAspectRatio", "none");
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", `近 ${points.length} 日收盤走勢`);
-  const line = document.createElementNS(SVG_NS, "polyline");
-  line.setAttribute("points", coordinates);
-  line.setAttribute("class", "spark-line");
-  svg.append(line);
-  return svg;
-}
-
-function sparkFigure(points) {
-  const chart = sparkline(points);
-  if (!chart) return null;
-  return h("figure", { class: "panel spark" }, chart, h("figcaption", {}, `近 ${points.length} 日收盤`));
-}
-
-function quoteItem(quote) {
-  const ok = quote.status === "ok" && quote.price != null;
-  return h(
-    "li",
-    { class: "quote", "data-status": ok ? "ok" : "off" },
-    h(
-      "div",
-      { class: "quote-head" },
-      h("strong", {}, quote.name),
-      h("span", { class: "quote-price" }, ok ? formatPrice(quote.price) : "不可用"),
-    ),
-    ok && quote.gap_pct != null ? h("p", { class: "quote-gap" }, `與主來源差 ${formatPct(quote.gap_pct)}`) : null,
-    quote.detail ? h("p", { class: "hint" }, quote.detail) : null,
-    quote.url
-      ? h("a", { href: quote.url, target: "_blank", rel: "noopener noreferrer", class: "quote-link" }, `開啟 ${quote.name}`)
-      : null,
-  );
-}
-
-function quotesPanel(report) {
-  if (report.source !== "live") {
-    return h(
-      "section",
-      { class: "panel", "aria-labelledby": "quotes-title" },
-      h("h3", { id: "quotes-title" }, "多源報價核對"),
-      h("p", { class: "hint" }, "模擬盤不連外部來源。切換到即時行情，會同時核對 TradingView、Google Finance、Stooq。"),
-    );
-  }
-  if (!report.quotes?.length) return null;
-  return h(
-    "section",
-    { class: "panel", "aria-labelledby": "quotes-title" },
-    h("h3", { id: "quotes-title" }, "多源報價核對"),
-    h("p", { class: "hint" }, `主來源 Yahoo：${formatPrice(report.price)}。其他來源只用來核對，不參與評分。`),
-    h("ul", { class: "quotes" }, report.quotes.map(quoteItem)),
-  );
-}
-
-function detailsPanel(title, ...children) {
-  return h("details", { class: "panel" }, h("summary", {}, title), ...children);
-}
-
-async function copyReport(markdown) {
-  try {
-    await navigator.clipboard.writeText(markdown);
-    setStatus("已複製報告。");
-  } catch {
-    setStatus("無法複製，請長按報告文字手動選取。", "error");
-  }
-}
-
 function renderReport(report) {
-  const tone = toneFor(report.action);
-  const sourceLabel = MODE_LABEL[report.source] ?? report.source;
-  const confidence = Math.min(100, Math.max(0, report.confidence));
-
+  const roles = roleQuestions(report);
   result.replaceChildren(
-    h(
-      "article",
-      { class: "verdict", "data-tone": tone, "aria-labelledby": "verdict-title" },
+    h("article", { class: "verdict", "aria-labelledby": "verdict-title" },
       h("p", { class: "eyebrow" }, report.name && report.name !== report.ticker ? `${report.ticker} · ${report.name}` : report.ticker),
       h("h2", { id: "verdict-title", class: "action" }, report.action),
-      h("p", { class: "meta" }, `${report.sector} · ${report.analyzed_at} · ${sourceLabel}`),
+      h("p", { class: "meta" }, `${report.sector} · ${report.analyzed_at} · 即時行情`),
       report.source_note ? h("p", { class: "source-note" }, report.source_note) : null,
-      h(
-        "div",
-        { class: "confidence" },
-        h("span", {}, `置信度 ${report.confidence}%`),
-        h("progress", { max: "100", value: String(confidence), "aria-label": "置信度" }),
-      ),
+      h("p", {}, `置信度 ${report.confidence}% · 現價 ${formatPrice(report.price)}`),
     ),
-    h(
-      "dl",
-      { class: "metrics" },
-      metric("現價", formatPrice(report.price)),
-      metric("置信度", `${report.confidence}%`),
-      metric("進場", report.entry),
-      metric("止損", report.stop),
-      metric("目標", report.targets),
-      metric("倉位", report.position),
-      metric("持有", report.horizon),
-      metric("消息可信度", report.credibility),
-      metric("宏觀", `${signed(report.macro_score)}（${report.regime}）`),
-      metric("資金", `${signed(report.flow_score)}（${report.phase}）`),
-    ),
-    sparkFigure(report.spark),
-    questionTemplates(report),
-    quotesPanel(report),
-    h(
-      "section",
-      { class: "panel", "aria-labelledby": "gates-title" },
-      h("h3", { id: "gates-title" }, "風控閘門"),
-      h("ul", { class: "gates" }, report.gates.map(gateItem)),
-    ),
-    h(
-      "section",
-      { class: "panel", "aria-labelledby": "risks-title" },
-      h("h3", { id: "risks-title" }, "風險提示"),
-      plainList(report.risks),
-    ),
-    detailsPanel(
-      "紅軍 · 藍軍辯論",
-      h("h4", {}, "紅軍（多方）"),
-      plainList(report.bull),
-      h("h4", {}, "藍軍（空方）"),
-      plainList(report.bear),
-      h("p", {}, report.judge_text),
-    ),
-    detailsPanel(
-      "三席發言",
-      h("h4", {}, "諸葛 · 宏觀策略官"),
-      h("p", {}, report.zhuge_text),
-      h("p", {}, report.sector_impact),
-      h("h4", {}, "屠夫 · 資金情緒官"),
-      h("p", {}, report.butcher_text),
-      h("h4", {}, "獨狼 · 個股操盤官"),
-      h("p", {}, report.lone_text),
-    ),
-    detailsPanel(
-      "完整報告（Markdown）",
-      h("button", { type: "button", class: "ghost", onclick: () => copyReport(report.markdown) }, "複製報告"),
-      h("pre", {}, report.markdown),
-    ),
-    detailsPanel("會議紀錄", h("pre", {}, report.logs.join("\n"))),
+    renderNews(report.news),
+    panel("角色判斷與追問", h("p", { class: "hint" }, "點選問題，查看角色依據與不同角色可能分歧的原因。"), ...roles),
+    panel("紅軍 · 支持趨勢", list(report.bull)),
+    panel("藍軍 · 反方證據", list(report.bear)),
+    panel("風控閘門", h("ul", { class: "gates" }, ...(report.gates || []).map((gate) => h("li", { class: "gate", "data-status": gate.status }, h("span", { class: "gate-status" }, gate.status), h("div", { class: "gate-body" }, h("strong", {}, gate.rule), h("p", {}, gate.detail))))),
+    panel("風險提示", list(report.risks)),
+    h("details", { class: "panel" }, h("summary", {}, "完整報告（Markdown）"), h("pre", {}, report.markdown || "")),
+    h("details", { class: "panel" }, h("summary", {}, "會議紀錄"), h("pre", {}, (report.logs || []).join("\n"))),
   );
   result.hidden = false;
   result.focus();
 }
-
-async function fetchReport(ticker, mode) {
+async function fetchReport(ticker) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const params = new URLSearchParams({ ticker, mode });
-    const response = await fetch(`/api/analyze?${params}`, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: controller.signal,
+    const response = await fetch(`/api/analyze?${new URLSearchParams({ ticker })}`, {
+      headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal,
     });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error ?? "分析失敗，請稍後再試。");
+    if (!response.ok) throw new Error(body.error || "分析失敗，請稍後再試。");
     return body;
-  } finally {
-    clearTimeout(timer);
-  }
+  } finally { clearTimeout(timer); }
 }
-
-async function fetchOfflineReport(ticker) {
-  const { status, body } = await analyzeOffline(ticker, setStatus).catch(() => {
-    throw new Error("離線引擎載入失敗。首次使用需要網路下載引擎，請連線後重試。");
-  });
-  if (status !== 200) throw new Error(body.error ?? "分析失敗，請稍後再試。");
-  return body;
-}
-
 tickerInput.addEventListener("invalid", () => tickerInput.setCustomValidity(tickerInput.title));
 tickerInput.addEventListener("input", () => tickerInput.setCustomValidity(""));
-
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const ticker = tickerInput.value.trim().toUpperCase();
-  const mode = new FormData(form).get("mode");
-
   setBusy(true);
-  setStatus("會議進行中：抓資料、三席發言、紅藍辯論、風控。");
+  setStatus("會議進行中：抓取即時行情與近期新聞，整理角色判斷、辯論和風控。請稍候…");
   try {
-    const report = mode === "mock" ? await fetchOfflineReport(ticker) : await fetchReport(ticker, mode);
+    const report = await fetchReport(ticker);
     renderReport(report);
-    setStatus(`${report.ticker} 報告已完成。`);
+    setStatus(`${report.ticker} 分析完成。`);
   } catch (error) {
     result.hidden = true;
     result.replaceChildren();
-    const timedOut = error.name === "AbortError";
-    setStatus(timedOut ? "等待逾時，請稍後再試。" : error.message, "error");
-  } finally {
-    setBusy(false);
-  }
+    setStatus(error.name === "AbortError" ? "等待逾時，請稍後再試。" : error.message, "error");
+  } finally { setBusy(false); }
 });
-
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js");
-}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
